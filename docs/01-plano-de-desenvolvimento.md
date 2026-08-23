@@ -78,11 +78,11 @@ crm/
 | Consultas dinâmicas | JPA Specifications | Filtros combináveis sem SQL string concatenada |
 | Docs de API | springdoc-openapi (Swagger UI) | Contrato navegável para avaliador e para agentes de IA |
 | Banco | PostgreSQL 16-alpine | Stack obrigatória |
-| Frontend | Angular 20/21 standalone + signals | Stack obrigatória; standalone é o padrão atual |
+| Frontend | Angular 22 standalone, signals, zoneless | Stack obrigatória; é a versão estável no momento do desenvolvimento |
 | UI | Angular Material + CDK | Componentes acessíveis e responsivos prontos; menos CSS artesanal |
 | HTTP | `HttpClient` + `httpResource`/interceptors funcionais | Padrão moderno do framework |
 | Testes back | JUnit 5, Mockito, `@WebMvcTest`, **Testcontainers** | Integração contra Postgres real, não H2 |
-| Testes front | Vitest/Karma (unit) | Serviços e componentes críticos |
+| Testes front | Vitest (padrão do Angular 22) | Serviços e componentes críticos |
 | E2E | Playwright | Roda contra o stack dockerizado; gera trace/vídeo — insumo da Entrega 5 |
 | Empacotamento | Docker multi-stage + Compose | Requisito obrigatório |
 
@@ -138,23 +138,30 @@ Campos além dos listados no PDF estão marcados **[PREMISSA]**.
 O PDF não especifica o comportamento entre entidades. Proposta (documentada em
 `06-premissas-e-decisoes.md` e validada por teste automatizado):
 
-| ID | Regra |
-|---|---|
-| RN-01 | Um veículo pode ter **várias** oportunidades simultâneas (concorrência entre leads é natural em CRM) |
-| RN-02 | Não é permitido criar oportunidade para veículo com status `SOLD` → `409 Conflict` |
-| RN-03 | Ao mover uma oportunidade para `SOLD`: o veículo passa a `SOLD` e as demais oportunidades abertas do mesmo veículo passam a `LOST` (transação única) |
-| RN-04 | Ao mover para `IN_NEGOTIATION` ou `PROPOSAL_SENT`: o veículo passa a `RESERVED` se estava `AVAILABLE` |
-| RN-05 | Se a última oportunidade ativa de um veículo `RESERVED` for `LOST`, o veículo volta a `AVAILABLE` |
-| RN-06 | Exclusão de cliente ou veículo com oportunidades vinculadas é **bloqueada** → `409 Conflict` com mensagem orientando excluir/reatribuir as oportunidades |
-| RN-07 | Exclusão é **hard delete** (escopo do teste não pede histórico/auditoria) |
-| RN-08 | Transições de status da oportunidade são livres (sem máquina de estados rígida), exceto RN-02 |
+Numeração única com `06-premissas-e-decisoes.md`: cada regra é a premissa `P-xx` de lá.
+
+| ID | Regra | Teste |
+|---|---|---|
+| P-02 | Um veículo pode ter **várias** oportunidades abertas simultâneas | `allowsCompetingOpportunities` |
+| P-03 | Veículo `SOLD` não aceita nova oportunidade → `409` | `rejectsOpportunityForSoldVehicle`, `rejectsMovingToSoldVehicle` |
+| P-04 | Ao vender: o veículo passa a `SOLD` e as demais oportunidades **abertas** dele passam a `LOST`, na mesma transação | `winningClosesCompetitors`, `doesNotResurrectLostOpportunities` |
+| P-05 | `IN_NEGOTIATION` ou `PROPOSAL_SENT` reserva o veículo; `NEW_LEAD` sozinho não | `negotiationReservesVehicle`, `newLeadDoesNotReserve` |
+| P-06 | Sem nenhuma negociação ativa, o veículo volta a `AVAILABLE` | `losingLastActiveOpportunityFreesVehicle`, `keepsReservedWhileAnotherNegotiationLives` |
+| P-07 | Excluir cliente ou veículo com oportunidades vinculadas → `409` | `blocksDeletionWhenLinkedToOpportunity` (veículo e cliente) |
+| P-08 | Exclusão é hard delete quando não há vínculo | `deletesUnlinkedCustomer` |
+| P-11 | Transições de status são livres, exceto P-03 | coberto por `OpportunityRulesIT` |
+
+**Implementação:** o status do veículo é *derivado* das suas oportunidades a cada alteração, em vez
+de atualizado ponto a ponto. Isso torna a regra idempotente e impede que veículo e oportunidade
+divirjam. Ver `OpportunityService#syncVehicleStatus`.
 
 ---
 
 ## 5. Contrato da API (`/api/v1`)
 
-Padrão: JSON, `snake_case` fora / `camelCase` no Java via Jackson **[PREMISSA]** — ou camelCase
-em ambos; decidir e registrar no ADR. Paginação Spring (`page`, `size`, `sort`).
+Padrão: JSON em **`camelCase`** na entrada e na saída — igual ao Java, sem camada de tradução e
+sem discrepância entre o código e o contrato publicado no Swagger. Paginação por `page`, `size` e
+`sort`.
 
 ### Veículos
 ```
@@ -192,6 +199,8 @@ para a listagem não exigir N+1 chamadas do frontend.
 ```
 GET /api/v1/dashboard/summary
 ```
+Actuator e Swagger também ficam sob `/api` (`/api/actuator/health`, `/api/swagger-ui.html`,
+`/api/v3/api-docs`), para que o nginx faça proxy de `/api/` 1 para 1, sem reescrever caminho.
 ```json
 {
   "totalVehicles": 42, "totalCustomers": 30, "totalOpportunities": 57,
@@ -273,8 +282,9 @@ FRONTEND_PORT=4200
 `.env` no `.gitignore`. Nenhum secret real versionado.
 
 ### Migrations e seed
-- **Flyway**, `db/migration/V1__schema.sql` (tabelas, enums como `varchar` + `CHECK`, índices,
-  FKs) e `V2__seed.sql`.
+- **Flyway**, `db/migration/V1__schema.sql` (tabelas, enums como `varchar` + `CHECK`, índices, FKs).
+- A carga de demonstração é um seeder Java, e não um `V2__seed.sql`: precisa respeitar a variável
+  `APP_SEED_ENABLED`, e o Flyway rodaria incondicionalmente.
 - **[PREMISSA]** Seed idempotente com ~20 veículos, ~15 clientes e ~25 oportunidades, controlado
   por `APP_SEED_ENABLED`, para que o avaliador veja o dashboard populado no primeiro boot.
 - `spring.jpa.hibernate.ddl-auto=validate` — o schema é do Flyway, nunca do Hibernate.
@@ -309,9 +319,9 @@ Sem passos manuais adicionais — Flyway roda no start do backend.
 
 | Nível | Escopo | Ferramenta |
 |---|---|---|
-| Unitário (back) | Regras RN-01…RN-08 nos services, validadores, mappers | JUnit 5 + Mockito |
+| Unitário (back) | Regras P-02…P-11 nos services, validadores, mappers | JUnit 5 + Mockito |
 | Web slice | Contratos dos controllers, códigos HTTP, payloads de erro | `@WebMvcTest` + MockMvc |
-| Integração | Repositórios, Specifications, migrations Flyway, transação da RN-03 | **Testcontainers** (Postgres real) |
+| Integração | Repositórios, Specifications, migrations Flyway, transação da P-04 | **Testcontainers** (Postgres real) |
 | Unitário (front) | Services HTTP, mapeamento de erro, validadores de formulário | Karma/Vitest |
 | E2E | Os 8 fluxos das telas mínimas, contra o stack em Docker | Playwright (trace + screenshot) |
 | Manual/exploratório | Responsividade (360px, 768px, 1440px), estados vazios | Checklist em `04-qa-agentificavel.md` |
@@ -327,7 +337,7 @@ Cada requisito do PDF vira um caso de aceite rastreável (`R1-CA-01`, …) no do
 |---|---|---|---|
 | 1 | Código no GitHub | repositório | Monorepo, histórico de commits legível, README na raiz |
 | 2 | Manual de execução | `docs/02-manual-de-execucao.md` | Pré-requisitos, `.env`, comando único, portas, URLs (app, Swagger), credenciais demo, migrations/seed, troubleshooting, como derrubar/limpar volumes |
-| 3 | Doc. semântica agentificável | `docs/03-documentacao-semantica.md` + `AGENTS.md` | Glossário do domínio, mapa de entidades e invariantes, regras RN-01…RN-08, contrato da API, convenções de código e de commit, estrutura de pastas, como adicionar uma nova entidade end-to-end, ADRs, premissas, backlog de evolução |
+| 3 | Doc. semântica agentificável | `docs/03-documentacao-semantica.md` + `AGENTS.md` | Glossário do domínio, mapa de entidades e invariantes, regras P-02…P-11, contrato da API, convenções de código e de commit, estrutura de pastas, como adicionar uma nova entidade end-to-end, ADRs, premissas, backlog de evolução |
 | 4 | Doc. QA agentificável | `docs/04-qa-agentificavel.md` | Pirâmide de testes, comandos exatos para rodar cada suíte (dentro e fora do Docker), critérios de aceite por requisito, matriz requisito×teste, definição de pronto, como o agente reporta falha |
 | 5 | Registro das execuções com IA | `docs/05-execucoes-de-testes-ia.md` | Log real por rodada: data, ferramenta/modelo, prompt/objetivo, comando executado, output (trecho), falhas encontradas, correção aplicada, commit da correção, resultado após correção |
 
@@ -338,18 +348,21 @@ desenvolvimento deve gerar uma linha nesse documento.
 
 ## 11. Fases de execução
 
-| Fase | Entregável | Verificação |
-|---|---|---|
-| **F0** | Scaffolding: `docker-compose.yml`, esqueleto backend + frontend, `.env.example`, Flyway V1 vazio | `docker compose up --build` sobe os 3 serviços saudáveis |
-| **F1** | Backend: base compartilhada (ProblemDetail, paginação, auditoria) + CRUD e filtros de **veículos** | `@WebMvcTest` + Testcontainers verdes; Swagger navegável |
-| **F2** | Backend: CRUD e filtros de **clientes** | idem |
-| **F3** | Backend: **oportunidades** + regras RN-01…RN-08 | Testes de integração cobrindo cada RN |
-| **F4** | Backend: `/dashboard/summary` | Teste de agregação |
-| **F5** | Frontend: shell (sidenav, rotas, tema, interceptors) + telas de **veículos** (lista, form, detalhe) | Fluxo manual + E2E de veículos |
-| **F6** | Frontend: **clientes** e **oportunidades** + dashboard | E2E das 8 telas |
-| **F7** | Segurança: Spring Security/JWT (pendente DÚVIDA 1), headers nginx, hardening dos containers | Teste de acesso não autenticado → 401 |
-| **F8** | Seed realista + revisão de responsividade + polimento de UX | Checklist de QA manual |
-| **F9** | Entregas 2–5 escritas/consolidadas + revisão final + push | Clone limpo → `docker compose up --build` funciona do zero |
+| Fase | Status | Entregável | Verificação |
+|---|---|---|---|
+| **F0** | ✅ **concluída** | Scaffolding: `docker-compose.yml`, esqueleto backend + frontend, `.env.example`, Flyway V1 | `docker compose up --build` sobe os 3 serviços saudáveis |
+| **F1** | ✅ **concluída** | Backend: base compartilhada (ProblemDetail, paginação, auditoria, validação) + CRUD e filtros de **veículos** | `VehicleApiIT` 9/9, `VehicleControllerWebTest` 7/7 |
+| **F2** | ✅ **concluída** | Backend: CRUD e filtros de **clientes** | `CustomerApiIT` 7/7 |
+| **F3** | ✅ **concluída** | Backend: **oportunidades** + regras P-02 a P-07 | `OpportunityRulesIT` 13/13 |
+| **F4** | ✅ **concluída** | Backend: `/api/v1/dashboard/summary` | `DashboardApiIT` 2/2 |
+| **F5** | ⬜ pendente | Frontend: shell (sidenav, rotas, tema, interceptors) + telas de **veículos** (lista, form, detalhe) | Fluxo manual + E2E de veículos |
+| **F6** | ⬜ pendente | Frontend: **clientes** e **oportunidades** + dashboard | E2E das 8 telas |
+| **F7** | ⬜ pendente | Segurança: Spring Security/JWT, tela de login, guard de rota. **Trocar o `permitAll` provisório de `SecurityConfig` por `authenticated()`** | Teste de acesso não autenticado → 401 |
+| **F8** | ⬜ pendente | Seed realista + revisão de responsividade + polimento de UX | Checklist de QA manual |
+| **F9** | ⬜ pendente | Entregas 2–4 escritas/consolidadas + revisão final + push | Clone limpo → `docker compose up --build` funciona do zero |
+
+> A Entrega 5 (`docs/05-execucoes-de-testes-ia.md`) é escrita continuamente, uma seção por rodada de
+> verificação, e não em F9.
 
 Ao final de cada fase: rodar as suítes, registrar em `05-execucoes-de-testes-ia.md`, commitar.
 
@@ -381,9 +394,9 @@ proposta padrão. D9 permanece aberto (não bloqueia o desenvolvimento).
 | # | Ambiguidade | Impacto | Decisão |
 |---|---|---|---|
 | **D1** | O PDF exige "segurança mínima" mas **não lista tela de login** entre as telas mínimas, nem cita usuários/perfis. Implementar autenticação? | Alto — muda backend (Spring Security), frontend (login, guard, interceptor) e o seed | ✅ **DECIDIDO: sim.** Spring Security + JWT stateless, tela de login, guard de rota, usuário demo via seed. Tratado como extra explicitamente documentado, sem substituir nenhuma tela mínima |
-| **D2** | "Vendido" é status **de veículo** e **de oportunidade**. Devem ser sincronizados automaticamente? | Médio — define RN-03/RN-04/RN-05 | ✅ **DECIDIDO: sincronizar** (RN-03, RN-04, RN-05) |
-| **D3** | Um veículo pode ter várias oportunidades abertas ao mesmo tempo? | Médio | ✅ **DECIDIDO: sim** (RN-01), bloqueando apenas veículo já vendido (RN-02) |
-| **D4** | Excluir cliente/veículo com oportunidades: bloquear, cascatear ou soft delete? | Médio | ✅ **DECIDIDO: bloquear com `409`** (RN-06); hard delete quando sem vínculo (RN-07) |
+| **D2** | "Vendido" é status **de veículo** e **de oportunidade**. Devem ser sincronizados automaticamente? | Médio — define P-04/P-05/P-06 | ✅ **DECIDIDO: sincronizar** (P-04, P-05, P-06) |
+| **D3** | Um veículo pode ter várias oportunidades abertas ao mesmo tempo? | Médio | ✅ **DECIDIDO: sim** (P-02), bloqueando apenas veículo já vendido (P-03) |
+| **D4** | Excluir cliente/veículo com oportunidades: bloquear, cascatear ou soft delete? | Médio | ✅ **DECIDIDO: bloquear com `409`** (P-07); hard delete quando sem vínculo (P-08) |
 | **D5** | Existe conceito de **vendedor/responsável** pela oportunidade? | Médio — só faz sentido se houver auth multiusuário | Não modelar. Mesmo com D1 aprovado, o login é de acesso, não de ownership. Melhoria futura |
 | **D6** | As listas de status e de "interesse principal" são **exaustivas** ou exemplos? O texto diz "como…", o que sugere exemplo | Baixo/Médio — define se o enum é fechado ou tabela de domínio | Enums **fechados** exatamente com os valores citados; extensão como melhoria futura |
 | **D7** | Idioma da interface e do código | Baixo | UI em pt-BR, código/API em inglês |

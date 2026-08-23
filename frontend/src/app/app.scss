@@ -1,10 +1,39 @@
 :host {
   display: flex;
   flex-direction: column;
-  min-height: 100dvh;
+  height: 100dvh;
+  overflow: hidden;
 }
 
-main {
+.topbar {
+  flex: 0 0 auto;
+  z-index: 2;
+  gap: 0.5rem;
+  background: var(--mat-sys-primary-container, #d7e3ff);
+  color: var(--mat-sys-on-primary-container, #001b3f);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.05rem;
+  font-weight: 500;
+}
+
+.layout {
   flex: 1 1 auto;
-  overflow: auto;
+  /* Sem min-height: 0 o container flex não encolhe e a rolagem interna nunca aparece. */
+  min-height: 0;
+  background: var(--mat-sys-surface-container-low, #f3f4f9);
+}
+
+.sidenav {
+  width: 244px;
+  border-right: 1px solid var(--mat-sys-outline-variant, #c4c6d0);
+}
+
+.content {
+  overflow-y: auto;
 }

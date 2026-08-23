@@ -1,0 +1,73 @@
+<header class="page-header">
+  <button matIconButton routerLink="/customers" aria-label="Voltar para a lista de clientes">
+    <mat-icon>arrow_back</mat-icon>
+  </button>
+  <h1>{{ isEdit ? 'Editar cliente' : 'Novo cliente' }}</h1>
+</header>
+
+@if (loading()) {
+  <div class="centered"><mat-spinner diameter="40" /></div>
+} @else if (loadError()) {
+  <div class="form-card load-error">
+    <p>{{ loadError() }}</p>
+    <button matButton="filled" routerLink="/customers">Voltar para a lista</button>
+  </div>
+} @else {
+  <form class="form-card" [formGroup]="form" (ngSubmit)="save()">
+    <div class="grid">
+      <mat-form-field class="span-2">
+        <mat-label>Nome completo</mat-label>
+        <input matInput formControlName="name" maxlength="120" autocomplete="name" />
+        @if (errorOf(form.controls.name); as message) {
+          <mat-error>{{ message }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field>
+        <mat-label>E-mail</mat-label>
+        <input matInput type="email" formControlName="email" maxlength="160" autocomplete="email" />
+        @if (errorOf(form.controls.email); as message) {
+          <mat-error>{{ message }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field>
+        <mat-label>Telefone</mat-label>
+        <input
+          matInput
+          formControlName="phone"
+          placeholder="(11) 98888-7777"
+          inputmode="tel"
+          autocomplete="tel"
+        />
+        <mat-hint>Com DDD. Pode digitar com ou sem máscara.</mat-hint>
+        @if (errorOf(form.controls.phone); as message) {
+          <mat-error>{{ message }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field class="span-2">
+        <mat-label>Interesse principal</mat-label>
+        <mat-select formControlName="mainInterest">
+          @for (option of interestOptions; track option.value) {
+            <mat-option [value]="option.value">{{ option.label }}</mat-option>
+          }
+        </mat-select>
+        @if (errorOf(form.controls.mainInterest); as message) {
+          <mat-error>{{ message }}</mat-error>
+        }
+      </mat-form-field>
+    </div>
+
+    <div class="form-actions">
+      <button matButton type="button" (click)="cancel()" [disabled]="saving()">Cancelar</button>
+      <button matButton="filled" type="submit" [disabled]="saving()">
+        @if (saving()) {
+          <mat-spinner diameter="18" />
+        } @else {
+          {{ isEdit ? 'Salvar alterações' : 'Cadastrar' }}
+        }
+      </button>
+    </div>
+  </form>
+}

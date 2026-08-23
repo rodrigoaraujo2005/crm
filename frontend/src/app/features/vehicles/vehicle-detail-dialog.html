@@ -1,0 +1,79 @@
+@if (loading()) {
+  <div class="centered"><mat-spinner diameter="36" /></div>
+} @else if (error()) {
+  <h2 mat-dialog-title>Erro</h2>
+  <mat-dialog-content>
+    <p>{{ error() }}</p>
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button matButton mat-dialog-close>Fechar</button>
+  </mat-dialog-actions>
+} @else if (vehicle(); as v) {
+  <h2 mat-dialog-title>{{ v.brand }} {{ v.model }}</h2>
+
+  <mat-dialog-content>
+    <app-status-chip [label]="statusLabel(v.status)" [tone]="statusTone(v.status)" />
+
+    <div class="detail-grid">
+      <div class="field">
+        <span class="label">Marca</span>
+        <span class="value">{{ v.brand }}</span>
+      </div>
+      <div class="field">
+        <span class="label">Modelo</span>
+        <span class="value">{{ v.model }}</span>
+      </div>
+      <div class="field">
+        <span class="label">Ano</span>
+        <span class="value">{{ v.modelYear }}</span>
+      </div>
+      <div class="field">
+        <span class="label">Cor</span>
+        <span class="value">{{ v.color }}</span>
+      </div>
+      <div class="field">
+        <span class="label">Preço</span>
+        <span class="value">{{ v.price | currency: 'BRL' : 'symbol' : '1.2-2' }}</span>
+      </div>
+      <div class="field">
+        <span class="label">Quilometragem</span>
+        <span class="value">{{ v.mileage | number: '1.0-0' }} km</span>
+      </div>
+    </div>
+
+    <mat-divider />
+
+    <p class="section-title">Oportunidades deste veículo</p>
+    @if (opportunities().length === 0) {
+      <p class="muted">Nenhuma oportunidade registrada.</p>
+    } @else {
+      <ul class="related">
+        @for (opportunity of opportunities(); track opportunity.id) {
+          <li>
+            <span class="who">
+              <strong>{{ opportunity.customer.name }}</strong>
+              <small>{{ opportunity.proposedValue | currency: 'BRL' : 'symbol' : '1.2-2' }}</small>
+            </span>
+            <app-status-chip
+              [label]="opportunityLabel(opportunity.status)"
+              [tone]="opportunityTone(opportunity.status)"
+            />
+          </li>
+        }
+      </ul>
+    }
+
+    <p class="timestamps">
+      Cadastrado em {{ v.createdAt | date: 'dd/MM/yyyy HH:mm' }} · atualizado em
+      {{ v.updatedAt | date: 'dd/MM/yyyy HH:mm' }}
+    </p>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button matButton mat-dialog-close>Fechar</button>
+    <button matButton="filled" (click)="edit()">
+      <mat-icon>edit</mat-icon>
+      Editar
+    </button>
+  </mat-dialog-actions>
+}

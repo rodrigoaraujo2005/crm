@@ -1,0 +1,109 @@
+<header class="page-header">
+  <button
+    matIconButton
+    routerLink="/opportunities"
+    aria-label="Voltar para a lista de oportunidades"
+  >
+    <mat-icon>arrow_back</mat-icon>
+  </button>
+  <h1>{{ isEdit ? 'Editar oportunidade' : 'Nova oportunidade' }}</h1>
+</header>
+
+@if (loading()) {
+  <div class="centered"><mat-spinner diameter="40" /></div>
+} @else if (loadError()) {
+  <div class="form-card load-error">
+    <p>{{ loadError() }}</p>
+    <button matButton="filled" routerLink="/opportunities">Voltar para a lista</button>
+  </div>
+} @else {
+  <form class="form-card" [formGroup]="form" (ngSubmit)="save()">
+    <div class="grid">
+      <mat-form-field>
+        <mat-label>Cliente</mat-label>
+        <mat-select formControlName="customerId">
+          @for (customer of customers(); track customer.id) {
+            <mat-option [value]="customer.id">{{ customer.name }}</mat-option>
+          }
+        </mat-select>
+        @if (customers().length === 0) {
+          <mat-hint>Nenhum cliente cadastrado ainda.</mat-hint>
+        }
+        @if (errorOf(form.controls.customerId); as message) {
+          <mat-error>{{ message }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field>
+        <mat-label>Veículo</mat-label>
+        <mat-select formControlName="vehicleId">
+          @for (vehicle of selectableVehicles(); track vehicle.id) {
+            <mat-option [value]="vehicle.id">
+              {{ vehicle.brand }} {{ vehicle.model }} ({{ vehicle.modelYear }}) —
+              {{ vehicleStatusLabel(vehicle.status) }}
+            </mat-option>
+          }
+        </mat-select>
+        <mat-hint>Veículos já vendidos não aparecem na lista.</mat-hint>
+        @if (errorOf(form.controls.vehicleId); as message) {
+          <mat-error>{{ message }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field>
+        <mat-label>Estágio da negociação</mat-label>
+        <mat-select formControlName="status">
+          @for (option of statusOptions; track option.value) {
+            <mat-option [value]="option.value">{{ option.label }}</mat-option>
+          }
+        </mat-select>
+        <mat-hint>Marcar como "Vendido" encerra as demais negociações do veículo.</mat-hint>
+        @if (errorOf(form.controls.status); as message) {
+          <mat-error>{{ message }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field>
+        <mat-label>Valor proposto</mat-label>
+        <input
+          matInput
+          type="number"
+          formControlName="proposedValue"
+          inputmode="decimal"
+          min="0"
+          step="0.01"
+        />
+        <span matTextPrefix>R$&nbsp;</span>
+        @if (errorOf(form.controls.proposedValue); as message) {
+          <mat-error>{{ message }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field class="span-2">
+        <mat-label>Observações</mat-label>
+        <textarea
+          matInput
+          formControlName="notes"
+          rows="4"
+          maxlength="2000"
+          placeholder="Condições combinadas, próximos passos, objeções do cliente…"
+        ></textarea>
+        <mat-hint align="end">{{ form.controls.notes.value?.length ?? 0 }} / 2000</mat-hint>
+        @if (errorOf(form.controls.notes); as message) {
+          <mat-error>{{ message }}</mat-error>
+        }
+      </mat-form-field>
+    </div>
+
+    <div class="form-actions">
+      <button matButton type="button" (click)="cancel()" [disabled]="saving()">Cancelar</button>
+      <button matButton="filled" type="submit" [disabled]="saving()">
+        @if (saving()) {
+          <mat-spinner diameter="18" />
+        } @else {
+          {{ isEdit ? 'Salvar alterações' : 'Cadastrar' }}
+        }
+      </button>
+    </div>
+  </form>
+}

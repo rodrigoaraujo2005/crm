@@ -1,0 +1,101 @@
+<header class="page-header">
+  <button matIconButton routerLink="/vehicles" aria-label="Voltar para a lista de veículos">
+    <mat-icon>arrow_back</mat-icon>
+  </button>
+  <h1>{{ isEdit ? 'Editar veículo' : 'Novo veículo' }}</h1>
+</header>
+
+@if (loading()) {
+  <div class="centered"><mat-spinner diameter="40" /></div>
+} @else if (loadError()) {
+  <div class="form-card load-error">
+    <p>{{ loadError() }}</p>
+    <button matButton="filled" routerLink="/vehicles">Voltar para a lista</button>
+  </div>
+} @else {
+  <form class="form-card" [formGroup]="form" (ngSubmit)="save()">
+    <div class="grid">
+      <mat-form-field>
+        <mat-label>Marca</mat-label>
+        <input matInput formControlName="brand" maxlength="60" autocomplete="off" />
+        @if (errorOf(form.controls.brand); as message) {
+          <mat-error>{{ message }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field>
+        <mat-label>Modelo</mat-label>
+        <input matInput formControlName="model" maxlength="80" autocomplete="off" />
+        @if (errorOf(form.controls.model); as message) {
+          <mat-error>{{ message }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field>
+        <mat-label>Ano-modelo</mat-label>
+        <input
+          matInput
+          type="number"
+          formControlName="modelYear"
+          inputmode="numeric"
+          min="1900"
+          [max]="maxYear"
+        />
+        <mat-hint>De 1900 até {{ maxYear }}</mat-hint>
+        @if (errorOf(form.controls.modelYear); as message) {
+          <mat-error>{{ message }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field>
+        <mat-label>Cor</mat-label>
+        <input matInput formControlName="color" maxlength="40" autocomplete="off" />
+        @if (errorOf(form.controls.color); as message) {
+          <mat-error>{{ message }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field>
+        <mat-label>Preço</mat-label>
+        <input matInput type="number" formControlName="price" inputmode="decimal" min="0" step="0.01" />
+        <span matTextPrefix>R$&nbsp;</span>
+        @if (errorOf(form.controls.price); as message) {
+          <mat-error>{{ message }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field>
+        <mat-label>Quilometragem</mat-label>
+        <input matInput type="number" formControlName="mileage" inputmode="numeric" min="0" />
+        <span matTextSuffix>km</span>
+        @if (errorOf(form.controls.mileage); as message) {
+          <mat-error>{{ message }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field class="span-2">
+        <mat-label>Situação</mat-label>
+        <mat-select formControlName="status">
+          @for (option of statusOptions; track option.value) {
+            <mat-option [value]="option.value">{{ option.label }}</mat-option>
+          }
+        </mat-select>
+        <mat-hint>Recalculada conforme as oportunidades do veículo.</mat-hint>
+        @if (errorOf(form.controls.status); as message) {
+          <mat-error>{{ message }}</mat-error>
+        }
+      </mat-form-field>
+    </div>
+
+    <div class="form-actions">
+      <button matButton type="button" (click)="cancel()" [disabled]="saving()">Cancelar</button>
+      <button matButton="filled" type="submit" [disabled]="saving()">
+        @if (saving()) {
+          <mat-spinner diameter="18" />
+        } @else {
+          {{ isEdit ? 'Salvar alterações' : 'Cadastrar' }}
+        }
+      </button>
+    </div>
+  </form>
+}

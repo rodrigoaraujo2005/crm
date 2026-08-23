@@ -1,0 +1,174 @@
+<header class="page-header">
+  <div>
+    <h1>Oportunidades</h1>
+    <span class="count">{{ store.totalElements() }} negociação(ões)</span>
+  </div>
+  <button matButton="filled" routerLink="/opportunities/new">
+    <mat-icon>add</mat-icon>
+    Nova oportunidade
+  </button>
+</header>
+
+<form class="filters" [formGroup]="filterForm" (ngSubmit)="applyFilter()">
+  <mat-form-field>
+    <mat-label>Buscar</mat-label>
+    <input matInput formControlName="q" placeholder="Cliente, veículo ou observação" />
+    <mat-icon matSuffix>search</mat-icon>
+  </mat-form-field>
+
+  <mat-form-field>
+    <mat-label>Estágio</mat-label>
+    <mat-select formControlName="status">
+      <mat-option [value]="null">Todos</mat-option>
+      @for (option of statusOptions; track option.value) {
+        <mat-option [value]="option.value">{{ option.label }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+
+  <mat-form-field>
+    <mat-label>Cliente</mat-label>
+    <mat-select formControlName="customerId">
+      <mat-option [value]="null">Todos</mat-option>
+      @for (customer of customers(); track customer.id) {
+        <mat-option [value]="customer.id">{{ customer.name }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+
+  <mat-form-field>
+    <mat-label>Veículo</mat-label>
+    <mat-select formControlName="vehicleId">
+      <mat-option [value]="null">Todos</mat-option>
+      @for (vehicle of vehicles(); track vehicle.id) {
+        <mat-option [value]="vehicle.id">
+          {{ vehicle.brand }} {{ vehicle.model }} ({{ vehicle.modelYear }})
+        </mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+
+  <div class="filter-actions">
+    <button matButton="filled" type="submit">Filtrar</button>
+    <button matButton type="button" (click)="clearFilter()">Limpar</button>
+  </div>
+</form>
+
+<section class="table-card">
+  <app-loading-bar [loading]="store.loading()" />
+
+  @if (store.error()) {
+    <app-error-state [message]="store.error()!" (retry)="store.load()" />
+  } @else if (store.isEmpty()) {
+    <app-empty-state
+      [filtered]="store.hasActiveFilter()"
+      emptyTitle="Nenhuma oportunidade registrada"
+      emptyHint="Registre a primeira negociação entre um cliente e um veículo."
+      (clearFilter)="clearFilter()"
+    />
+  } @else {
+    <div class="table-scroll">
+      <table mat-table [dataSource]="store.items()" matSort (matSortChange)="onSort($event)">
+        <ng-container matColumnDef="customer">
+          <th mat-header-cell *matHeaderCellDef>Cliente</th>
+          <td mat-cell *matCellDef="let opportunity">
+            {{ opportunity.customer.name }}
+            <span class="secondary">{{ opportunity.customer.email }}</span>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="vehicle">
+          <th mat-header-cell *matHeaderCellDef>Veículo</th>
+          <td mat-cell *matCellDef="let opportunity">
+            {{ opportunity.vehicle.brand }} {{ opportunity.vehicle.model }}
+            <span class="secondary">{{ opportunity.vehicle.modelYear }}</span>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="proposedValue">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header="proposedValue" class="numeric">
+            Valor proposto
+          </th>
+          <td mat-cell *matCellDef="let opportunity" class="numeric">
+            {{ opportunity.proposedValue | currency: 'BRL' : 'symbol' : '1.2-2' }}
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="status">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header="status">Estágio</th>
+          <td mat-cell *matCellDef="let opportunity">
+            <button
+              class="status-trigger"
+              [matMenuTriggerFor]="statusMenu"
+              (click)="$event.stopPropagation()"
+              matTooltip="Alterar estágio"
+              [attr.aria-label]="'Alterar estágio da negociação de ' + opportunity.customer.name"
+            >
+              <app-status-chip
+                [label]="statusLabel(opportunity.status)"
+                [tone]="statusTone(opportunity.status)"
+              />
+              <mat-icon class="caret">expand_more</mat-icon>
+            </button>
+            <mat-menu #statusMenu="matMenu">
+              @for (option of statusOptions; track option.value) {
+                <button
+                  mat-menu-item
+                  [disabled]="opportunity.status === option.value"
+                  (click)="changeStatus(opportunity, option.value)"
+                >
+                  {{ option.label }}
+                </button>
+              }
+            </mat-menu>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef class="actions-cell" aria-label="Ações"></th>
+          <td mat-cell *matCellDef="let opportunity" class="actions-cell">
+            <button
+              matIconButton
+              [attr.aria-label]="'Ações para a negociação de ' + opportunity.customer.name"
+              [matMenuTriggerFor]="menu"
+              (click)="$event.stopPropagation()"
+            >
+              <mat-icon>more_vert</mat-icon>
+            </button>
+            <mat-menu #menu="matMenu">
+              <button mat-menu-item (click)="openDetail(opportunity)">
+                <mat-icon>visibility</mat-icon>
+                <span>Ver detalhes</span>
+              </button>
+              <button mat-menu-item (click)="edit(opportunity)">
+                <mat-icon>edit</mat-icon>
+                <span>Editar</span>
+              </button>
+              <button mat-menu-item (click)="remove(opportunity)">
+                <mat-icon>delete</mat-icon>
+                <span>Excluir</span>
+              </button>
+            </mat-menu>
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="columns"></tr>
+        <tr
+          mat-row
+          *matRowDef="let opportunity; columns: columns"
+          class="row-clickable"
+          (click)="openDetail(opportunity)"
+        ></tr>
+      </table>
+    </div>
+  }
+
+  <mat-paginator
+    [length]="store.totalElements()"
+    [pageIndex]="store.pageIndex()"
+    [pageSize]="store.pageSize()"
+    [pageSizeOptions]="[5, 10, 25, 50]"
+    (page)="onPage($event)"
+    aria-label="Paginação de oportunidades"
+  />
+</section>

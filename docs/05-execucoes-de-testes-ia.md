@@ -25,6 +25,8 @@ build e teste roda em container, o mesmo caminho que o avaliador percorre.
 | [R5](#r5) | 2026-08-23 | F1–F4 | Suíte automatizada | 1 falha de teste → corrigida |
 | [R6](#r6) | 2026-08-23 | F1–F4 | API real via navegador/curl | 2 bugs de produção → corrigidos |
 | [R7](#r7) | 2026-08-23 | F1–F4 | Regressão + verificação final | 42/42 verdes |
+| [R8](#r8) | 2026-08-23 | F5–F6 | Compilação e testes do frontend | 27/27 verdes |
+| [R9](#r9) | 2026-08-23 | F5–F6 | Navegador real (Playwright em container) | 3 bugs visuais → corrigidos |
 
 ---
 
@@ -233,6 +235,96 @@ Dados de verificação removidos ao final; a base voltou a `0/0/0`.
 
 ---
 
+<a id="r8"></a>
+## R8 — Frontend: compilação e testes unitários (F5–F6)
+
+**Comandos:** `ng build`, `ng build --configuration development`, `ng test --no-watch`, todos em
+container `node:22-alpine`.
+
+### Falha 8.1 — indexação de enum quebra sob `strict`
+```
+TS7053: Element implicitly has an 'any' type because expression of type 'any'
+can't be used to index type 'Record<VehicleStatus, string>'
+```
+**Causa:** `*matCellDef="let vehicle"` entrega a linha como `any`, e indexar um `Record<Enum, …>`
+com `any` é erro no modo estrito.
+**Correção:** acessores por função (`vehicleStatusLabel(status)`) em `core/labels.ts`. O tipo do
+parâmetro resolve a chamada e os mapas continuam estritamente tipados — melhor que afrouxar o
+tipo do mapa para `Record<string, …>`.
+
+### Resultado dos testes
+```
+labels.spec.ts ............ 6/6    máscara de telefone, cobertura dos enums
+api-error.spec.ts ......... 6/6    tradução do ProblemDetail, status 0, corpo inesperado
+paged-list-store.spec.ts .. 7/7    filtro reseta página, ordenação, estado de erro
+form-errors.spec.ts ....... 6/6    erros do servidor no campo, prioridade das mensagens
+app.spec.ts ............... 2/2    shell
+Test Files 5 passed · Tests 27 passed
+```
+
+Aviso de orçamento de bundle (636 kB iniciais, 139 kB comprimidos) resolvido elevando o limite
+para 700 kB, com justificativa: o shell carrega Angular Material, e as telas são todas lazy.
+
+---
+
+<a id="r9"></a>
+## R9 — Navegador real: o que só aparece renderizando
+
+**Objetivo:** repetir para o frontend a lição de R6 — compilar e passar nos testes não é a mesma
+coisa que funcionar. Playwright rodando em container
+(`mcr.microsoft.com/playwright:v1.56.0-noble`, `--network host`) contra o stack dockerizado,
+capturando as telas em 1440×950 e em 390×844, e coletando erros de console e requisições falhas.
+
+Base populada com 18 veículos, 12 clientes e 15 oportunidades. **As regras do backend agiram
+sozinhas durante a carga:** 6 veículos passaram a `RESERVED` e 1 a `SOLD`, sem nenhuma chamada
+explícita alterando veículo — confirmação de P-04 e P-05 fora do ambiente de teste.
+
+### Bug 9.1 — os ícones não carregavam (CSP × CSS crítico)
+```
+Refused to execute inline event handler because it violates the following
+Content Security Policy directive: "default-src 'self'"    (×8)
+```
+**Diagnóstico:** o `beasties`, que o Angular usa para embutir o CSS crítico, emite
+`<link rel="stylesheet" media="print" onload="this.media='all'">`. A CSP do nginx bloqueia
+handlers inline, então o `onload` nunca roda, o `media` fica em `print` e **a folha de estilo
+completa nunca é aplicada**. Na captura, os ícones apareciam como texto cru: `dir`, `da`, `gr`,
+`ha`, `sear`.
+**Por que passou por tudo:** o build é bem-sucedido, os testes unitários não usam CSS, e o `curl`
+do R2 só olhava o HTML — nada disso renderiza a página.
+**Correção:** `inlineCritical: false` na configuração de produção. A folha volta a ser um `<link>`
+comum, a CSP continua fechada e não há handler inline. Custo: um FOUC mínimo, aceitável perto de
+afrouxar a política de segurança.
+
+### Bug 9.2 — paginador em inglês no meio de uma interface em português
+**Detecção:** `Items per page:` e `1 – 10 of 18` na captura da lista.
+**Causa:** o `MatPaginatorIntl` do Angular Material só traz textos em inglês.
+**Correção:** `core/paginator-intl.ts` com os rótulos em pt-BR, registrado em `app.config.ts`.
+
+### Bug 9.3 — mensagens de erro sobrepondo o campo seguinte
+**Detecção:** na captura do formulário submetido vazio, os "Campo obrigatório." invadiam a linha
+de baixo.
+**Causa:** o grid do formulário não tinha espaçamento entre linhas, e o `subscriptSizing` padrão
+(`fixed`) reserva apenas uma linha — um hint de duas linhas transborda.
+**Correção:** `subscriptSizing: 'dynamic'` como padrão global, espaçamento de linha no grid e
+`align-items: start` — sem o último, um select vazio esticava até a altura do campo mais alto da
+linha.
+
+### Verificação final
+| Verificação | Resultado |
+|---|---|
+| 8 telas mínimas renderizando com dados reais | ✅ |
+| Erros de console | ✅ nenhum |
+| Requisições com falha | ✅ nenhuma |
+| Validação do formulário | ✅ 6 campos marcados ao enviar vazio |
+| Detalhe em diálogo, com as oportunidades do veículo | ✅ |
+| Mobile 390×844: gaveta sobreposta, cards empilhados | ✅ |
+| Rolagem horizontal indevida no mobile | ✅ nenhuma |
+| Paginador, moeda e datas em pt-BR | ✅ |
+
+Capturas em [`screenshots/`](./screenshots/).
+
+---
+
 ## Leitura das rodadas
 
 Três padrões que valem para a continuação do projeto:
@@ -245,14 +337,21 @@ Três padrões que valem para a continuação do projeto:
    saída foi conferida em vez de presumida.
 3. **Nem toda falha de teste é bug de código.** Em R5.1 o teste é que estava errado. Corrigir o
    código para satisfazer uma asserção equivocada teria enfraquecido a proteção real.
+4. **Endurecer a segurança pode quebrar a aplicação em silêncio.** A CSP do R1.4 foi a causa direta
+   do R9.1: a política correta desativou o carregamento das fontes sem gerar erro de build nem de
+   teste. Toda restrição de segurança precisa ser verificada com a página renderizada.
 
 ---
 
 ## Como reproduzir
 
 ```bash
-# suíte completa (unitários + integração com Postgres real em container)
+# backend — suíte completa (unitários + integração com Postgres real em container)
 ./scripts/mvn.sh test
+
+# frontend — testes unitários (Vitest), sem Node instalado na máquina
+docker run --rm -u $(id -u):$(id -g) -e HOME=/tmp \
+  -v "$PWD/frontend:/w" -w /w node:22-alpine npx ng test --no-watch
 
 # uma classe específica
 ./scripts/mvn.sh test -Dtest=OpportunityRulesIT -DfailIfNoSpecifiedTests=false

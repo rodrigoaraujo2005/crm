@@ -355,10 +355,10 @@ desenvolvimento deve gerar uma linha nesse documento.
 | **F2** | ✅ **concluída** | Backend: CRUD e filtros de **clientes** | `CustomerApiIT` 7/7 |
 | **F3** | ✅ **concluída** | Backend: **oportunidades** + regras P-02 a P-07 | `OpportunityRulesIT` 13/13 |
 | **F4** | ✅ **concluída** | Backend: `/api/v1/dashboard/summary` | `DashboardApiIT` 2/2 |
-| **F5** | ⬜ pendente | Frontend: shell (sidenav, rotas, tema, interceptors) + telas de **veículos** (lista, form, detalhe) | Fluxo manual + E2E de veículos |
-| **F6** | ⬜ pendente | Frontend: **clientes** e **oportunidades** + dashboard | E2E das 8 telas |
+| **F5** | ✅ **concluída** | Frontend: shell (sidenav responsiva, rotas lazy, interceptor de erro, locale pt-BR) + telas de **veículos** (lista, formulário, detalhe) | 27 testes unitários + verificação em navegador real |
+| **F6** | ✅ **concluída** | Frontend: **clientes**, **oportunidades** (com troca rápida de estágio) e dashboard com indicadores e gráficos | 8 telas capturadas em desktop e mobile, console limpo |
 | **F7** | ⬜ pendente | Segurança: Spring Security/JWT, tela de login, guard de rota. **Trocar o `permitAll` provisório de `SecurityConfig` por `authenticated()`** | Teste de acesso não autenticado → 401 |
-| **F8** | ⬜ pendente | Seed realista + revisão de responsividade + polimento de UX | Checklist de QA manual |
+| **F8** | ⬜ pendente | Seeder Java (`APP_SEED_ENABLED`) + revisão final de responsividade + polimento de UX | Checklist de QA manual |
 | **F9** | ⬜ pendente | Entregas 2–4 escritas/consolidadas + revisão final + push | Clone limpo → `docker compose up --build` funciona do zero |
 
 > A Entrega 5 (`docs/05-execucoes-de-testes-ia.md`) é escrita continuamente, uma seção por rodada de

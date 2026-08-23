@@ -1,0 +1,61 @@
+@if (loading()) {
+  <div class="centered"><mat-spinner diameter="36" /></div>
+} @else if (error()) {
+  <h2 mat-dialog-title>Erro</h2>
+  <mat-dialog-content>
+    <p>{{ error() }}</p>
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button matButton mat-dialog-close>Fechar</button>
+  </mat-dialog-actions>
+} @else if (opportunity(); as o) {
+  <h2 mat-dialog-title>Oportunidade</h2>
+
+  <mat-dialog-content>
+    <app-status-chip [label]="statusLabel(o.status)" [tone]="statusTone(o.status)" />
+
+    <div class="detail-grid">
+      <div class="field">
+        <span class="label">Cliente</span>
+        <span class="value">{{ o.customer.name }}</span>
+        <span class="label">{{ o.customer.email }}</span>
+      </div>
+      <div class="field">
+        <span class="label">Veículo</span>
+        <span class="value">
+          {{ o.vehicle.brand }} {{ o.vehicle.model }} ({{ o.vehicle.modelYear }})
+        </span>
+        <app-status-chip
+          [label]="vehicleLabel(o.vehicle.status)"
+          [tone]="vehicleTone(o.vehicle.status)"
+        />
+      </div>
+      <div class="field">
+        <span class="label">Valor proposto</span>
+        <span class="value">{{ o.proposedValue | currency: 'BRL' : 'symbol' : '1.2-2' }}</span>
+      </div>
+    </div>
+
+    <mat-divider />
+
+    <p class="section-title">Observações da negociação</p>
+    @if (o.notes) {
+      <p class="notes">{{ o.notes }}</p>
+    } @else {
+      <p class="muted">Nenhuma observação registrada.</p>
+    }
+
+    <p class="timestamps">
+      Criada em {{ o.createdAt | date: 'dd/MM/yyyy HH:mm' }} · atualizada em
+      {{ o.updatedAt | date: 'dd/MM/yyyy HH:mm' }}
+    </p>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button matButton mat-dialog-close>Fechar</button>
+    <button matButton="filled" (click)="edit()">
+      <mat-icon>edit</mat-icon>
+      Editar
+    </button>
+  </mat-dialog-actions>
+}

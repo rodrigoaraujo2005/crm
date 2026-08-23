@@ -1,0 +1,98 @@
+<header class="page-header">
+  <div>
+    <h1>Dashboard</h1>
+    <span class="count">Visão geral do CRM</span>
+  </div>
+  <button matButton (click)="load()" [disabled]="loading()">
+    <mat-icon>refresh</mat-icon>
+    Atualizar
+  </button>
+</header>
+
+@if (loading()) {
+  <div class="centered"><mat-spinner diameter="40" /></div>
+} @else if (error()) {
+  <div class="card error-card">
+    <mat-icon>error_outline</mat-icon>
+    <p>{{ error() }}</p>
+    <button matButton="filled" (click)="load()">Tentar novamente</button>
+  </div>
+} @else if (summary(); as s) {
+  <section class="kpis">
+    <a class="kpi card" routerLink="/vehicles">
+      <span class="kpi-icon"><mat-icon>directions_car</mat-icon></span>
+      <span class="kpi-body">
+        <span class="kpi-value">{{ s.totalVehicles | number }}</span>
+        <span class="kpi-label">Veículos</span>
+      </span>
+    </a>
+
+    <a class="kpi card" routerLink="/customers">
+      <span class="kpi-icon"><mat-icon>group</mat-icon></span>
+      <span class="kpi-body">
+        <span class="kpi-value">{{ s.totalCustomers | number }}</span>
+        <span class="kpi-label">Clientes</span>
+      </span>
+    </a>
+
+    <a class="kpi card" routerLink="/opportunities">
+      <span class="kpi-icon"><mat-icon>handshake</mat-icon></span>
+      <span class="kpi-body">
+        <span class="kpi-value">{{ s.totalOpportunities | number }}</span>
+        <span class="kpi-label">Oportunidades</span>
+      </span>
+    </a>
+
+    <div class="kpi card">
+      <span class="kpi-icon"><mat-icon>payments</mat-icon></span>
+      <span class="kpi-body">
+        <span class="kpi-value money">
+          {{ s.openPipelineValue | currency: 'BRL' : 'symbol' : '1.0-0' }}
+        </span>
+        <span class="kpi-label">Em negociação</span>
+      </span>
+    </div>
+  </section>
+
+  <section class="charts">
+    <div class="card chart">
+      <h2>Oportunidades por estágio</h2>
+      @if (s.totalOpportunities === 0) {
+        <p class="muted">Nenhuma oportunidade registrada ainda.</p>
+      } @else {
+        <ul class="bars">
+          @for (bar of opportunityBars(); track bar.label) {
+            <li>
+              <span class="bar-label">{{ bar.label }}</span>
+              <span class="bar-track">
+                <span class="bar-fill" [class]="'tone-' + bar.tone" [style.width.%]="bar.percent">
+                </span>
+              </span>
+              <span class="bar-value">{{ bar.value }}</span>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+
+    <div class="card chart">
+      <h2>Veículos por situação</h2>
+      @if (s.totalVehicles === 0) {
+        <p class="muted">Nenhum veículo cadastrado ainda.</p>
+      } @else {
+        <ul class="bars">
+          @for (bar of vehicleBars(); track bar.label) {
+            <li>
+              <span class="bar-label">{{ bar.label }}</span>
+              <span class="bar-track">
+                <span class="bar-fill" [class]="'tone-' + bar.tone" [style.width.%]="bar.percent">
+                </span>
+              </span>
+              <span class="bar-value">{{ bar.value }}</span>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  </section>
+}

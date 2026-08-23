@@ -1,58 +1,109 @@
-import { HttpClient } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
-import { MatCardModule } from '@angular/material/card';
+import { CurrencyPipe, DecimalPipe } from '@angular/common';
+import { Component, computed, inject, signal } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { RouterLink } from '@angular/router';
 
-/**
- * Placeholder da fase F0.
- *
- * Serve para provar, ponta a ponta, que o Angular servido pelo nginx consegue falar com o
- * backend Spring Boot através do proxy `/api`. Os indicadores reais do dashboard (total de
- * veículos, clientes, oportunidades e resumo por status) chegam na fase F6, consumindo
- * `GET /api/v1/dashboard/summary`.
- */
+import { DashboardApi } from '../../core/api/dashboard-api';
+import {
+  OPPORTUNITY_STATUS_LABEL,
+  OPPORTUNITY_STATUS_TONE,
+  VEHICLE_STATUS_LABEL,
+  VEHICLE_STATUS_TONE,
+} from '../../core/labels';
+import { DashboardSummary } from '../../core/models/dashboard';
+import { OPPORTUNITY_STATUSES } from '../../core/models/opportunity';
+import { VEHICLE_STATUSES } from '../../core/models/vehicle';
+import { StatusTone } from '../../shared/status-chip';
+
+/** Uma barra do gráfico de distribuição. */
+interface DistributionBar {
+  label: string;
+  value: number;
+  /** Largura relativa à maior barra, em porcentagem. */
+  percent: number;
+  tone: StatusTone;
+}
+
 @Component({
   selector: 'app-dashboard-page',
-  imports: [MatCardModule, MatProgressSpinnerModule],
-  template: `
-    <mat-card appearance="outlined">
-      <mat-card-header>
-        <mat-card-title>CRM de Venda de Carros</mat-card-title>
-        <mat-card-subtitle>Ambiente dockerizado — verificação de conectividade</mat-card-subtitle>
-      </mat-card-header>
-      <mat-card-content>
-        @if (status() === 'loading') {
-          <mat-spinner diameter="28" />
-        } @else if (status() === 'up') {
-          <p class="ok">✅ Backend acessível pelo proxy <code>/api</code>.</p>
-        } @else {
-          <p class="fail">❌ Backend inacessível. Verifique <code>docker compose ps</code>.</p>
-        }
-      </mat-card-content>
-    </mat-card>
-  `,
-  styles: `
-    :host {
-      display: block;
-      padding: 1.5rem;
-    }
-    .ok {
-      color: green;
-    }
-    .fail {
-      color: crimson;
-    }
-  `,
+  imports: [
+    RouterLink,
+    CurrencyPipe,
+    DecimalPipe,
+    MatIconModule,
+    MatButtonModule,
+    MatProgressSpinnerModule,
+  ],
+  templateUrl: './dashboard-page.html',
+  styleUrl: './dashboard-page.scss',
 })
 export class DashboardPage {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(DashboardApi);
 
-  protected readonly status = signal<'loading' | 'up' | 'down'>('loading');
+  protected readonly summary = signal<DashboardSummary | null>(null);
+  protected readonly loading = signal(true);
+  protected readonly error = signal<string | null>(null);
+
+  protected readonly opportunityBars = computed(() =>
+    this.toBars(
+      OPPORTUNITY_STATUSES,
+      this.summary()?.opportunitiesByStatus,
+      OPPORTUNITY_STATUS_LABEL,
+      OPPORTUNITY_STATUS_TONE,
+    ),
+  );
+
+  protected readonly vehicleBars = computed(() =>
+    this.toBars(
+      VEHICLE_STATUSES,
+      this.summary()?.vehiclesByStatus,
+      VEHICLE_STATUS_LABEL,
+      VEHICLE_STATUS_TONE,
+    ),
+  );
 
   constructor() {
-    this.http.get<{ status: string }>('/api/actuator/health').subscribe({
-      next: (res) => this.status.set(res.status === 'UP' ? 'up' : 'down'),
-      error: () => this.status.set('down'),
+    this.load();
+  }
+
+  protected load(): void {
+    this.loading.set(true);
+    this.error.set(null);
+    this.api.summary().subscribe({
+      next: (summary) => {
+        this.summary.set(summary);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.error.set('Não foi possível carregar os indicadores.');
+        this.loading.set(false);
+      },
     });
+  }
+
+  /**
+   * Converte um mapa `status → contagem` nas barras do gráfico.
+   *
+   * A escala é relativa ao maior valor, e não ao total: com uma distribuição desigual, escalar
+   * pelo total deixaria quase todas as barras invisíveis.
+   */
+  private toBars<T extends string>(
+    order: readonly T[],
+    counts: Record<T, number> | undefined,
+    labels: Record<T, string>,
+    tones: Record<T, StatusTone>,
+  ): DistributionBar[] {
+    if (!counts) {
+      return [];
+    }
+    const max = Math.max(...order.map((key) => counts[key] ?? 0), 1);
+    return order.map((key) => ({
+      label: labels[key],
+      value: counts[key] ?? 0,
+      percent: ((counts[key] ?? 0) / max) * 100,
+      tone: tones[key],
+    }));
   }
 }

@@ -1,12 +1,45 @@
-<!--
-  Shell da aplicação (versão F0 — scaffolding).
-  A navegação completa (sidenav responsiva com Veículos, Clientes e Oportunidades)
-  é construída na fase F5. Ver docs/01-plano-de-desenvolvimento.md §6.
--->
-<mat-toolbar color="primary">
-  <span>{{ title() }}</span>
+<mat-toolbar class="topbar">
+  @if (isHandset()) {
+    <button
+      matIconButton
+      aria-label="Abrir menu de navegação"
+      (click)="toggleSidenav()"
+    >
+      <mat-icon>menu</mat-icon>
+    </button>
+  }
+  <span class="brand">
+    <mat-icon aria-hidden="true">directions_car</mat-icon>
+    <span>{{ title() }}</span>
+  </span>
 </mat-toolbar>
 
-<main>
-  <router-outlet />
-</main>
+<mat-sidenav-container class="layout" [hasBackdrop]="isHandset()">
+  <mat-sidenav
+    #sidenav
+    class="sidenav"
+    [mode]="sidenavMode()"
+    [opened]="sidenavOpened()"
+    [fixedInViewport]="false"
+  >
+    <mat-nav-list>
+      @for (item of navItems; track item.path) {
+        <a
+          mat-list-item
+          [routerLink]="item.path"
+          routerLinkActive
+          #active="routerLinkActive"
+          [activated]="active.isActive"
+          (click)="closeOnHandset()"
+        >
+          <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
+          <span matListItemTitle>{{ item.label }}</span>
+        </a>
+      }
+    </mat-nav-list>
+  </mat-sidenav>
+
+  <mat-sidenav-content class="content">
+    <router-outlet />
+  </mat-sidenav-content>
+</mat-sidenav-container>

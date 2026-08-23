@@ -1,0 +1,68 @@
+@if (loading()) {
+  <div class="centered"><mat-spinner diameter="36" /></div>
+} @else if (error()) {
+  <h2 mat-dialog-title>Erro</h2>
+  <mat-dialog-content>
+    <p>{{ error() }}</p>
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button matButton mat-dialog-close>Fechar</button>
+  </mat-dialog-actions>
+} @else if (customer(); as c) {
+  <h2 mat-dialog-title>{{ c.name }}</h2>
+
+  <mat-dialog-content>
+    <div class="detail-grid">
+      <div class="field">
+        <span class="label">E-mail</span>
+        <span class="value">{{ c.email }}</span>
+      </div>
+      <div class="field">
+        <span class="label">Telefone</span>
+        <span class="value">{{ phoneMask(c.phone) }}</span>
+      </div>
+      <div class="field">
+        <span class="label">Interesse principal</span>
+        <span class="value">{{ interestLabel(c.mainInterest) }}</span>
+      </div>
+    </div>
+
+    <mat-divider />
+
+    <p class="section-title">Oportunidades deste cliente</p>
+    @if (opportunities().length === 0) {
+      <p class="muted">Nenhuma oportunidade registrada.</p>
+    } @else {
+      <ul class="related">
+        @for (opportunity of opportunities(); track opportunity.id) {
+          <li>
+            <span class="who">
+              <strong>
+                {{ opportunity.vehicle.brand }} {{ opportunity.vehicle.model }}
+                ({{ opportunity.vehicle.modelYear }})
+              </strong>
+              <small>{{ opportunity.proposedValue | currency: 'BRL' : 'symbol' : '1.2-2' }}</small>
+            </span>
+            <app-status-chip
+              [label]="opportunityLabel(opportunity.status)"
+              [tone]="opportunityTone(opportunity.status)"
+            />
+          </li>
+        }
+      </ul>
+    }
+
+    <p class="timestamps">
+      Cadastrado em {{ c.createdAt | date: 'dd/MM/yyyy HH:mm' }} · atualizado em
+      {{ c.updatedAt | date: 'dd/MM/yyyy HH:mm' }}
+    </p>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button matButton mat-dialog-close>Fechar</button>
+    <button matButton="filled" (click)="edit()">
+      <mat-icon>edit</mat-icon>
+      Editar
+    </button>
+  </mat-dialog-actions>
+}

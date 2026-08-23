@@ -1,5 +1,7 @@
 package br.com.impar.crm.vehicle;
 
+import br.com.impar.crm.auth.JwtService;
+import br.com.impar.crm.auth.UserRepository;
 import br.com.impar.crm.shared.exception.ResourceNotFoundException;
 import br.com.impar.crm.shared.web.ApiExceptionHandler;
 import java.util.UUID;
@@ -35,6 +37,12 @@ class VehicleControllerWebTest {
     @Autowired MockMvc mockMvc;
 
     @MockitoBean VehicleService service;
+
+    // A fatia web carrega o SecurityConfig e, com ele, o JwtAuthenticationFilter. Estas duas
+    // dependências dele vivem fora do slice; como os filtros estão desligados (addFilters = false),
+    // basta que os beans existam.
+    @MockitoBean JwtService jwtService;
+    @MockitoBean UserRepository userRepository;
 
     @Test
     @DisplayName("corpo vazio devolve 400, não 500")

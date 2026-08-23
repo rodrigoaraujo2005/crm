@@ -1,45 +1,66 @@
-<mat-toolbar class="topbar">
-  @if (isHandset()) {
+@if (!isAuthenticated()) {
+  <!-- Tela de login: sem navegação, que ainda não está disponível para o visitante. -->
+  <router-outlet />
+} @else {
+  <mat-toolbar class="topbar">
+    @if (isHandset()) {
+      <button matIconButton aria-label="Abrir menu de navegação" (click)="toggleSidenav()">
+        <mat-icon>menu</mat-icon>
+      </button>
+    }
+    <span class="brand">
+      <mat-icon aria-hidden="true">directions_car</mat-icon>
+      <span>{{ title() }}</span>
+    </span>
+
+    <span class="spacer"></span>
+
     <button
       matIconButton
-      aria-label="Abrir menu de navegação"
-      (click)="toggleSidenav()"
+      [matMenuTriggerFor]="userMenu"
+      [attr.aria-label]="'Menu do usuário ' + (user()?.name ?? '')"
     >
-      <mat-icon>menu</mat-icon>
+      <span class="avatar">{{ initials() }}</span>
     </button>
-  }
-  <span class="brand">
-    <mat-icon aria-hidden="true">directions_car</mat-icon>
-    <span>{{ title() }}</span>
-  </span>
-</mat-toolbar>
+    <mat-menu #userMenu="matMenu">
+      <div class="user-info" role="presentation">
+        <strong>{{ user()?.name }}</strong>
+        <small>{{ user()?.email }}</small>
+      </div>
+      <button mat-menu-item (click)="logout()">
+        <mat-icon>logout</mat-icon>
+        <span>Sair</span>
+      </button>
+    </mat-menu>
+  </mat-toolbar>
 
-<mat-sidenav-container class="layout" [hasBackdrop]="isHandset()">
-  <mat-sidenav
-    #sidenav
-    class="sidenav"
-    [mode]="sidenavMode()"
-    [opened]="sidenavOpened()"
-    [fixedInViewport]="false"
-  >
-    <mat-nav-list>
-      @for (item of navItems; track item.path) {
-        <a
-          mat-list-item
-          [routerLink]="item.path"
-          routerLinkActive
-          #active="routerLinkActive"
-          [activated]="active.isActive"
-          (click)="closeOnHandset()"
-        >
-          <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
-          <span matListItemTitle>{{ item.label }}</span>
-        </a>
-      }
-    </mat-nav-list>
-  </mat-sidenav>
+  <mat-sidenav-container class="layout" [hasBackdrop]="isHandset()">
+    <mat-sidenav
+      #sidenav
+      class="sidenav"
+      [mode]="sidenavMode()"
+      [opened]="sidenavOpened()"
+      [fixedInViewport]="false"
+    >
+      <mat-nav-list>
+        @for (item of navItems; track item.path) {
+          <a
+            mat-list-item
+            [routerLink]="item.path"
+            routerLinkActive
+            #active="routerLinkActive"
+            [activated]="active.isActive"
+            (click)="closeOnHandset()"
+          >
+            <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
+            <span matListItemTitle>{{ item.label }}</span>
+          </a>
+        }
+      </mat-nav-list>
+    </mat-sidenav>
 
-  <mat-sidenav-content class="content">
-    <router-outlet />
-  </mat-sidenav-content>
-</mat-sidenav-container>
+    <mat-sidenav-content class="content">
+      <router-outlet />
+    </mat-sidenav-content>
+  </mat-sidenav-container>
+}

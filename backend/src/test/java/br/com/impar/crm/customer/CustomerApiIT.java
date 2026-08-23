@@ -10,6 +10,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -20,6 +21,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @PostgresIntegrationTest
+// A API exige autenticação (P-01). Estes testes miram nas regras de negócio, então entram
+// com um usuário já autenticado; quem cobre o 401 é o AuthApiIT.
+@WithMockUser(username = "operador@impar.local")
 @DisplayName("API de clientes (R2, R4)")
 class CustomerApiIT {
 

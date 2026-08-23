@@ -1,0 +1,52 @@
+<div class="login-wrapper">
+  <form class="login-card" [formGroup]="form" (ngSubmit)="submit()">
+    <div class="brand">
+      <mat-icon aria-hidden="true">directions_car</mat-icon>
+      <h1>CRM Ímpar</h1>
+    </div>
+    <p class="subtitle">Entre para acessar o CRM de venda de carros.</p>
+
+    @if (expired()) {
+      <p class="notice" role="status">
+        <mat-icon aria-hidden="true">schedule</mat-icon>
+        Sua sessão expirou. Entre novamente.
+      </p>
+    }
+
+    <mat-form-field>
+      <mat-label>E-mail</mat-label>
+      <input matInput type="email" formControlName="email" autocomplete="username" autofocus />
+      @if (errorOf(form.controls.email); as message) {
+        <mat-error>{{ message }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field>
+      <mat-label>Senha</mat-label>
+      <input matInput type="password" formControlName="password" autocomplete="current-password" />
+      @if (errorOf(form.controls.password); as message) {
+        <mat-error>{{ message }}</mat-error>
+      }
+    </mat-form-field>
+
+    @if (loginError(); as message) {
+      <p class="error" role="alert">
+        <mat-icon aria-hidden="true">error_outline</mat-icon>
+        {{ message }}
+      </p>
+    }
+
+    <button matButton="filled" type="submit" [disabled]="submitting()">
+      @if (submitting()) {
+        <mat-spinner diameter="18" />
+      } @else {
+        Entrar
+      }
+    </button>
+
+    <p class="hint">
+      As credenciais de demonstração ficam no seu arquivo <code>.env</code>, nas variáveis
+      <code>DEMO_USER_EMAIL</code> e <code>DEMO_USER_PASSWORD</code>.
+    </p>
+  </form>
+</div>

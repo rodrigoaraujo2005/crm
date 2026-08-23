@@ -37,3 +37,31 @@ body {
   height: 100%;
 }
 /* You can add global styles to this file, and also import other style files */
+
+/* Bloco de identificação dentro do menu do usuário. */
+.user-info {
+  display: flex;
+  flex-direction: column;
+  padding: 0.6rem 1rem 0.5rem;
+  border-bottom: 1px solid var(--mat-sys-outline-variant, #c4c6d0);
+  margin-bottom: 0.25rem;
+  min-width: 200px;
+}
+
+.user-info small {
+  color: var(--mat-sys-on-surface-variant, #5f6368);
+  font-size: 0.78rem;
+}
+
+/* Snackbars: verde para sucesso, vermelho para erro. */
+.snack-success {
+  --mdc-snackbar-container-color: #1b5e20;
+  --mdc-snackbar-supporting-text-color: #fff;
+  --mat-snack-bar-button-color: #a5d6a7;
+}
+
+.snack-error {
+  --mdc-snackbar-container-color: #8c1d18;
+  --mdc-snackbar-supporting-text-color: #fff;
+  --mat-snack-bar-button-color: #ffb4ab;
+}

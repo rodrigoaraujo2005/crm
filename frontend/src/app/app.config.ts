@@ -12,6 +12,7 @@ import { MatPaginatorIntl } from '@angular/material/paginator';
 import { provideRouter, withComponentInputBinding, withInMemoryScrolling } from '@angular/router';
 
 import { routes } from './app.routes';
+import { authInterceptor } from './core/auth/auth.interceptor';
 import { errorInterceptor } from './core/http/error.interceptor';
 import { ptBrPaginatorIntl } from './core/paginator-intl';
 
@@ -27,7 +28,9 @@ export const appConfig: ApplicationConfig = {
       // Trocar de tela volta ao topo; sem isso a lista abre rolada na posição da tela anterior.
       withInMemoryScrolling({ scrollPositionRestoration: 'top' }),
     ),
-    provideHttpClient(withFetch(), withInterceptors([errorInterceptor])),
+    // Ordem importa: o errorInterceptor converte HttpErrorResponse em ApiError, e o
+    // authInterceptor precisa desse tipo já pronto para reconhecer o 401 de sessão expirada.
+    provideHttpClient(withFetch(), withInterceptors([authInterceptor, errorInterceptor])),
     { provide: LOCALE_ID, useValue: 'pt-BR' },
     { provide: DEFAULT_CURRENCY_CODE, useValue: 'BRL' },
     {

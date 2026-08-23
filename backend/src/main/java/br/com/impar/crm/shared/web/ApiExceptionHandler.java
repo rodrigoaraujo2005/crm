@@ -15,6 +15,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -192,6 +193,24 @@ public class ApiExceptionHandler {
             "unsupported-media-type",
             "Formato não suportado",
             "Envie o corpo da requisição como application/json.",
+            request);
+    }
+
+    // --- 401 ----------------------------------------------------------------
+
+    /**
+     * Credenciais inválidas no login.
+     *
+     * <p>A mensagem é sempre a mesma para e-mail inexistente e para senha errada — distinguir os
+     * dois permitiria descobrir quais e-mails têm conta.
+     */
+    @ExceptionHandler(BadCredentialsException.class)
+    ProblemDetail handleBadCredentials(BadCredentialsException ex, HttpServletRequest request) {
+        return build(
+            HttpStatus.UNAUTHORIZED,
+            "unauthorized",
+            "Não autenticado",
+            "E-mail ou senha inválidos.",
             request);
     }
 

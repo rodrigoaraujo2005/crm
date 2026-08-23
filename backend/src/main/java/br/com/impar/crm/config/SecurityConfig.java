@@ -33,12 +33,12 @@ public class SecurityConfig {
     /** Rotas que permanecem públicas mesmo depois de F7. */
     static final String[] PUBLIC_ENDPOINTS = {
         "/api/v1/auth/login",
-        "/actuator/health",
-        "/actuator/health/**",
-        "/v3/api-docs",
-        "/v3/api-docs/**",
-        "/swagger-ui.html",
-        "/swagger-ui/**"
+        "/api/actuator/health",
+        "/api/actuator/health/**",
+        "/api/v3/api-docs",
+        "/api/v3/api-docs/**",
+        "/api/swagger-ui.html",
+        "/api/swagger-ui/**"
     };
 
     @Bean

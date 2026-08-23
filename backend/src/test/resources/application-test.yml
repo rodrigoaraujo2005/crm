@@ -1,0 +1,25 @@
+# Perfil de teste. A URL do datasource é sobrescrita em tempo de execução pelo
+# PostgresTestContainer.Initializer — os valores aqui existem só para o contexto subir.
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+
+app:
+  seed:
+    enabled: false
+  security:
+    jwt:
+      secret: chave-de-teste-nao-usada-em-producao-com-tamanho-suficiente-para-hs256
+      expiration-minutes: 60
+    demo-user:
+      email: teste@impar.local
+      password: teste
+
+logging:
+  level:
+    org.testcontainers: WARN
+    com.github.dockerjava: WARN

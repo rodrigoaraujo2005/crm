@@ -20,8 +20,15 @@
     <properties>
         <java.version>21</java.version>
         <springdoc.version>2.8.9</springdoc.version>
-        <testcontainers.version>1.20.6</testcontainers.version>
+        <testcontainers.version>1.21.3</testcontainers.version>
         <jjwt.version>0.12.6</jjwt.version>
+        <!--
+            Versao da API do daemon Docker usada pelo Testcontainers nos testes de integracao.
+            Sem isso o docker-java cai na API 1.32 e o Docker Engine 25+ recusa a conexao com
+            "client version 1.32 is too old". 1.41 e aceita por Docker 20.10 em diante;
+            scripts/mvn.sh sobrescreve com a versao real do daemon local.
+        -->
+        <docker.api.version>1.41</docker.api.version>
     </properties>
 
     <dependencies>
@@ -120,6 +127,25 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <!--
+                        Testes unitarios (*Test) e de integracao (*IT) rodam no mesmo comando.
+                        Por padrao o surefire ignoraria os *IT, que ficariam para o failsafe; num
+                        projeto deste tamanho um unico `mvn test` verde e mais util do que a
+                        separacao em duas fases.
+                    -->
+                    <includes>
+                        <include>**/*Test.java</include>
+                        <include>**/*IT.java</include>
+                    </includes>
+                    <systemPropertyVariables>
+                        <api.version>${docker.api.version}</api.version>
+                    </systemPropertyVariables>
+                </configuration>
             </plugin>
             <plugin>
                 <groupId>org.jacoco</groupId>

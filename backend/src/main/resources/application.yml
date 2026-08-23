@@ -42,6 +42,9 @@ server:
 management:
   endpoints:
     web:
+      # Tudo do backend fica sob /api para que o nginx faça um proxy 1:1 de /api/ sem reescrever
+      # caminho. Ver o comentário em frontend/nginx.conf.
+      base-path: /api/actuator
       exposure:
         include: health
   endpoint:
@@ -52,10 +55,10 @@ management:
 
 springdoc:
   swagger-ui:
-    path: /swagger-ui.html
+    path: /api/swagger-ui.html
     operations-sorter: alpha
   api-docs:
-    path: /v3/api-docs
+    path: /api/v3/api-docs
 
 app:
   seed:

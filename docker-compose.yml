@@ -1,0 +1,93 @@
+# ---------------------------------------------------------------------------
+# CRM de Venda de Carros — orquestração local completa
+#
+#   cp .env.example .env
+#   docker compose up --build
+#
+# Aplicação:  http://localhost:4200
+# Swagger UI: http://localhost:4200/api/swagger-ui.html  (via proxy do nginx)
+#
+# Segurança: apenas o frontend publica porta no host. Backend e banco ficam na
+# rede interna do Compose. Os mapeamentos de depuração estão comentados abaixo.
+# ---------------------------------------------------------------------------
+
+name: impar-crm
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: crm-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      # Locale determinístico para ordenação de texto
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    networks:
+      - crm-net
+    # Depuração: descomente para acessar o banco a partir do host.
+    # ports:
+    #   - "${POSTGRES_PORT:-5432}:5432"
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: crm-backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES:-120}
+      DEMO_USER_EMAIL: ${DEMO_USER_EMAIL}
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD}
+      APP_SEED_ENABLED: ${APP_SEED_ENABLED:-true}
+    networks:
+      - crm-net
+    # Depuração: descomente para chamar a API diretamente, sem o proxy.
+    # ports:
+    #   - "${BACKEND_PORT:-8080}:8080"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: crm-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_PORT:-4200}:8080"
+    networks:
+      - crm-net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  db-data:
+    name: impar-crm-db-data
+
+networks:
+  crm-net:
+    name: impar-crm-net
+    driver: bridge

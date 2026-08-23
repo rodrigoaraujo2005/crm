@@ -1,0 +1,41 @@
+# Ambiente — NUNCA versionar (use .env.example como modelo)
+.env
+.env.local
+*.env
+!.env.example
+
+# Backend / Java
+backend/target/
+backend/.mvn/wrapper/maven-wrapper.jar
+*.class
+*.jar
+!**/gradle/wrapper/gradle-wrapper.jar
+hs_err_pid*
+replay_pid*
+
+# Frontend / Node
+node_modules/
+frontend/dist/
+frontend/.angular/
+frontend/tmp/
+npm-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# Testes / relatórios
+coverage/
+e2e/test-results/
+e2e/playwright-report/
+e2e/node_modules/
+**/blob-report/
+**/.playwright/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+*.swp
+.DS_Store
+
+# Docker / build local
+**/.dockerignore.bak

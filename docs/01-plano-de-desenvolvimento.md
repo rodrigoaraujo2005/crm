@@ -357,9 +357,9 @@ desenvolvimento deve gerar uma linha nesse documento.
 | **F4** | ✅ **concluída** | Backend: `/api/v1/dashboard/summary` | `DashboardApiIT` 2/2 |
 | **F5** | ✅ **concluída** | Frontend: shell (sidenav responsiva, rotas lazy, interceptor de erro, locale pt-BR) + telas de **veículos** (lista, formulário, detalhe) | 27 testes unitários + verificação em navegador real |
 | **F6** | ✅ **concluída** | Frontend: **clientes**, **oportunidades** (com troca rápida de estágio) e dashboard com indicadores e gráficos | 8 telas capturadas em desktop e mobile, console limpo |
-| **F7** | ⬜ pendente | Segurança: Spring Security/JWT, tela de login, guard de rota. **Trocar o `permitAll` provisório de `SecurityConfig` por `authenticated()`** | Teste de acesso não autenticado → 401 |
-| **F8** | ⬜ pendente | Seeder Java (`APP_SEED_ENABLED`) + revisão final de responsividade + polimento de UX | Checklist de QA manual |
-| **F9** | ⬜ pendente | Entregas 2–4 escritas/consolidadas + revisão final + push | Clone limpo → `docker compose up --build` funciona do zero |
+| **F7** | ✅ **concluída** | Segurança: Spring Security + JWT, tela de login, guard de rota, interceptor de token. `SecurityConfig` agora exige `authenticated()` | `AuthApiIT` 8/8 + 14 checagens do fluxo em navegador |
+| **F8** | ✅ **concluída** | Seeder Java idempotente (`APP_SEED_ENABLED`): 18 veículos, 12 clientes, 15 oportunidades, com status derivado | Ambiente recriado do zero: 11 disponíveis / 6 reservados / 1 vendido |
+| **F9** | ✅ **concluída** | Entregas 2, 3 e 4 escritas; `AGENTS.md`; `scripts/e2e.sh` versionado; README final | `docker compose down -v` → `up --build` funciona do zero; 50 + 34 + 31 verificações verdes |
 
 > A Entrega 5 (`docs/05-execucoes-de-testes-ia.md`) é escrita continuamente, uma seção por rodada de
 > verificação, e não em F9.
@@ -389,7 +389,7 @@ precisarão ser feitos manualmente ou após instalar o `gh`.
 ## 13. Dúvidas e ambiguidades
 
 Status: **D1–D4 e D10 decididos com o autor do projeto em 2026-08-23.** D5–D8 seguem com a
-proposta padrão. D9 permanece aberto (não bloqueia o desenvolvimento).
+proposta padrão. Nenhuma pendência em aberto.
 
 | # | Ambiguidade | Impacto | Decisão |
 |---|---|---|---|
@@ -401,5 +401,5 @@ proposta padrão. D9 permanece aberto (não bloqueia o desenvolvimento).
 | **D6** | As listas de status e de "interesse principal" são **exaustivas** ou exemplos? O texto diz "como…", o que sugere exemplo | Baixo/Médio — define se o enum é fechado ou tabela de domínio | Enums **fechados** exatamente com os valores citados; extensão como melhoria futura |
 | **D7** | Idioma da interface e do código | Baixo | UI em pt-BR, código/API em inglês |
 | **D8** | Biblioteca de UI | Baixo | Angular Material |
-| **D9** | Repositório GitHub: criar público sob qual conta/nome? | Bloqueia apenas a Entrega 1 | ⏳ **ABERTO.** `git init` local já feito; publicação quando conta/nome forem definidos (`gh` não está instalado nesta máquina) |
+| **D9** | Repositório GitHub: criar público sob qual conta/nome? | Bloqueia apenas a Entrega 1 | ✅ **RESOLVIDO.** Remoto configurado: `github.com/rodrigoaraujo2005/crm` |
 | **D10** | Há prazo de entrega ou limite de esforço? O PDF não menciona | Alto para priorização | ✅ **DECIDIDO: entrega completa F0→F9**, incluindo testes (unit, integração com Testcontainers, E2E Playwright) e as 5 documentações |

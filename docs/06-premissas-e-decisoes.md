@@ -29,6 +29,7 @@ completamente especificados, exigindo que sejam documentadas. Este documento é 
 | **P-13** | Telefone é brasileiro (10–11 dígitos), armazenado só com dígitos e formatado na interface | Não especificado | Consistência de busca e de exibição |
 | **P-14** | Valores monetários em **BRL**, interface em **pt-BR** | Não especificado | Contexto do teste |
 | **P-15** | O seed carrega uma base de demonstração (veículos, clientes e oportunidades) por padrão | O enunciado pede que a estratégia de seed esteja documentada, sem definir conteúdo | O avaliador precisa ver o dashboard e os filtros funcionando no primeiro boot, sem cadastrar nada à mão. Desligável via `APP_SEED_ENABLED=false` |
+| **P-16** | O usuário de acesso é criado no boot a partir de `DEMO_USER_EMAIL`/`DEMO_USER_PASSWORD`, e não há tela de cadastro de usuário | Decorre de P-01: o enunciado não pede gestão de usuários | Sem um usuário não haveria como entrar. A criação é idempotente e a senha nunca é versionada nem registrada em log. Gestão de usuários fica em L-01 |
 
 ## 2. Decisões técnicas
 
@@ -46,6 +47,9 @@ completamente especificados, exigindo que sejam documentadas. Este documento é 
 | **ADR-10** | **JWT stateless** (HS256), sem sessão no servidor | Sessão com cookie + CSRF | Coerente com SPA + API; sem estado no backend, mais simples de containerizar |
 | **ADR-11** | Um único endpoint agregado `GET /dashboard/summary` | Cinco chamadas de contagem no frontend | Uma requisição em vez de cinco na tela inicial; agregação onde os dados estão |
 | **ADR-12** | Containers de runtime **sem root**, imagens slim (`-alpine`, `-jre`) | Imagens padrão como root | Redução de superfície e de privilégio, dentro de "boas práticas básicas de segurança" |
+| **ADR-13** | Carga de demonstração como **seeder Java**, não como migration Flyway | `V2__seed.sql` | O seed é opcional e precisa respeitar `APP_SEED_ENABLED`; uma migration roda incondicionalmente e ficaria no histórico do Flyway, impedindo subir sem dados de exemplo |
+| **ADR-14** | Verificação em navegador real (`scripts/e2e.sh`) como etapa obrigatória | Confiar na suíte automatizada | Os três bugs que teriam chegado ao avaliador só apareceram renderizando a aplicação — ver rodadas R6 e R9 do registro de execuções |
+| **ADR-15** | Build de produção com `inlineCritical: false` | Manter o CSS crítico embutido | O `beasties` injeta um handler inline que a CSP bloqueia, e a folha de estilo completa nunca era aplicada. Preferimos ajustar o build a afrouxar a política de segurança |
 
 ## 3. Limitações conhecidas
 
@@ -59,9 +63,13 @@ completamente especificados, exigindo que sejam documentadas. Este documento é 
 | **L-06** | Sem upload de fotos dos veículos | Não pedido | Storage de objetos + campo de galeria |
 | **L-07** | Sem paginação server-side em cenários de altíssimo volume (sem cursor) | Volume esperado é pequeno | Paginação por cursor (keyset) |
 | **L-08** | Ambiente de desenvolvimento sem Java/Node nativos nesta máquina | Constatado: só Docker está disponível no WSL | Todo build e teste roda em container — o que, aliás, é exatamente o que o avaliador fará |
+| **L-09** | O token JWT fica em `localStorage`, exposto a XSS | A alternativa (cookie `HttpOnly` + `SameSite`) exigiria CSRF token e estado no servidor, contra a escolha por API stateless (ADR-10) | Trade-off assumido; mitigado pela CSP restritiva do nginx, que bloqueia script de terceiros. Evoluiria para cookie `HttpOnly` com par de tokens |
+| **L-10** | Sem teste de concorrência: duas vendas simultâneas do mesmo veículo | Fora do escopo do teste técnico | A transação protege a consistência, mas não há teste de corrida. Evoluiria com bloqueio otimista (`@Version`) em `Vehicle` |
 
 ## 4. Pendências
 
-| ID | Pendência | Bloqueia |
+| ID | Pendência | Situação |
 |---|---|---|
-| **D9** | Conta e nome do repositório GitHub para publicação (o `gh` CLI não está instalado nesta máquina) | Apenas a Entrega 1 |
+| **D9** | Conta e nome do repositório GitHub | ✅ **Resolvido.** Remoto configurado: `github.com/rodrigoaraujo2005/crm` |
+
+Nenhuma pendência em aberto.

@@ -39,3 +39,8 @@ e2e/node_modules/
 
 # Docker / build local
 **/.dockerignore.bak
+
+# Saída da verificação em navegador (as capturas de referência ficam em docs/screenshots/)
+e2e/output/
+e2e/package.json
+e2e/package-lock.json

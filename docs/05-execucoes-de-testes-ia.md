@@ -27,6 +27,8 @@ build e teste roda em container, o mesmo caminho que o avaliador percorre.
 | [R7](#r7) | 2026-08-23 | F1–F4 | Regressão + verificação final | 42/42 verdes |
 | [R8](#r8) | 2026-08-23 | F5–F6 | Compilação e testes do frontend | 27/27 verdes |
 | [R9](#r9) | 2026-08-23 | F5–F6 | Navegador real (Playwright em container) | 3 bugs visuais → corrigidos |
+| [R10](#r10) | 2026-08-23 | F7–F8 | Segurança e carga inicial, do zero | 2 falhas → corrigidas |
+| [R11](#r11) | 2026-08-23 | F9 | Verificação final da entrega | tudo verde |
 
 ---
 
@@ -325,6 +327,121 @@ Capturas em [`screenshots/`](./screenshots/).
 
 ---
 
+<a id="r10"></a>
+## R10 — Segurança e carga inicial (F7–F8)
+
+**Comando:** `./scripts/mvn.sh test`, depois `docker compose down -v && docker compose up --build`
+para exercitar a experiência real do avaliador: base vazia, tudo do zero.
+
+### Falha 10.1 — a fatia web parou de carregar o contexto
+```
+Parameter 0 of constructor in br.com.impar.crm.auth.JwtAuthenticationFilter
+required a bean of type 'br.com.impar.crm.auth.JwtService' that could not be found
+```
+**Causa:** `@WebMvcTest` inclui beans do tipo `Filter`, e o filtro JWT depende de `JwtService` e
+`UserRepository`, que ficam fora da fatia.
+**Correção:** os dois declarados como `@MockitoBean` no teste. Como os filtros estão desligados
+(`addFilters = false`), basta que os beans existam.
+
+Os testes de negócio também passaram a exigir sessão; receberam `@WithMockUser` no nível da classe,
+com comentário apontando que quem cobre o 401 é o `AuthApiIT`.
+
+### Bug 10.2 — o seed gravava o status errado dos veículos
+**Detecção:** com a base recriada do zero, `GET /dashboard/summary` devolveu
+`AVAILABLE: 18, RESERVED: 0, SOLD: 0`. O esperado, dadas as 15 oportunidades do seed, era
+`11 / 6 / 1`.
+**Causa:** `@Transactional` no método `populate`, chamado de dentro do lambda do
+`ApplicationRunner` — auto-invocação não passa pelo proxy do Spring. Sem transação ativa, as
+entidades devolvidas por `findAll()` estavam desanexadas, e o `setStatus` nelas nunca chegou ao
+banco. O `flush()` seguinte não tinha o que gravar.
+**Por que não apareceu antes:** a carga anterior tinha sido feita por `curl` contra a API, que
+passa pelo serviço e pela transação de verdade. Só ao trocar por um seeder interno o problema
+surgiu — e só ao subir do zero ele ficou visível.
+**Correção:** persistência explícita com `saveAll` em vez de depender de dirty checking, e a
+anotação enganosa removida com um comentário explicando por que ela não funcionaria ali.
+**Verificação:** ambiente recriado do zero → `AVAILABLE: 11, RESERVED: 6, SOLD: 1`.
+
+### Verificação da segurança na aplicação real
+| Verificação | Esperado | Obtido |
+|---|---|---|
+| `GET /api/v1/vehicles` sem token | 401 | ✅ 401, corpo `ProblemDetail` |
+| `POST /api/v1/vehicles` sem token | 401 | ✅ 401 |
+| `GET /api/v1/dashboard/summary` sem token | 401 | ✅ 401 |
+| Login com senha errada | 401 | ✅ 401 |
+| Login com e-mail inexistente | 401, resposta idêntica à anterior | ✅ idêntica |
+| Login correto | token JWT | ✅ |
+| `GET /api/v1/vehicles` com token | 200 | ✅ |
+| `/api/actuator/health`, `/api/v3/api-docs` | públicos | ✅ 200 |
+
+E 14 checagens do fluxo no navegador: redirecionamento com destino preservado, erro de credencial,
+retorno ao destino após entrar, sessão sobrevivendo ao reload, `guestGuard`, menu do usuário,
+logout limpando o token, e token forjado encerrando a sessão com aviso de expiração.
+
+Uma checagem falhou na primeira execução — "lista carregada com token (0 linhas)". **Não era bug da
+aplicação:** o roteiro esperava pelo seletor `table`, que já existe durante o carregamento, com
+zero linhas. Corrigido para esperar por `tbody tr`.
+
+---
+
+<a id="r11"></a>
+## R11 — Verificação final da entrega (F9)
+
+O roteiro de verificação passou a ser um script versionado, `scripts/e2e.sh`, em vez de trechos
+avulsos: 31 checagens cobrindo autenticação, as 8 telas mínimas, validação de formulário, interface
+em pt-BR, responsividade e logout. Falha se houver erro de console ou requisição com falha.
+
+### Ajuste 11.1 — ruído de console mascarando sinal
+**Detecção:** a primeira execução acusou 4 erros de console e retornou código 1, mesmo com as 31
+checagens verdes.
+**Análise:** eram os 401 que o próprio roteiro provoca (senha errada, token forjado) — o navegador
+registra no console todo HTTP ≥ 400. Silenciar tudo seria pior: foi exatamente um erro de console
+que revelou o bug de CSP em R9.
+**Correção:** um marcador delimita os trechos em que erros HTTP são esperados; fora deles, qualquer
+erro de console derruba a verificação.
+
+### Bug 11.2 — teste de segurança intermitente que às vezes aceitava um token adulterado
+
+**Detecção:** ao repetir a suíte na verificação final, `AuthApiIT.rejectsTamperedToken` falhou em
+uma execução de cada três ou quatro. As demais rodadas passavam, e o teste isolado passava sempre.
+
+**Causa:** o teste adulterava o token trocando o **último** caractere. Numa assinatura HS512
+codificada em base64url, o caractere final carrega apenas 2 bits significativos — os outros 4 são
+descartados na decodificação. Trocá-lo produz, em cerca de 25% dos casos, exatamente os mesmos
+bytes de assinatura: o token continuava **legitimamente válido**, e a aplicação estava certa em
+aceitá-lo.
+
+**Por que importa mais que um teste chato:** um teste de segurança intermitente é pior que teste
+nenhum. Quem visse a falha ocasional tenderia a reexecutar até passar, e o hábito de reexecutar
+esconderia uma regressão real na verificação de assinatura.
+
+**Correção:** a adulteração passou a alterar o primeiro caractere do **payload**, que tem os 6 bits
+significativos — a mudança é sempre real e a assinatura nunca fecha. Aproveitando, o teste ganhou
+mais dois casos determinísticos: assinatura truncada e assinatura vazia (a tentativa de `alg: none`
+na marra). Três execuções seguidas, 8/8 em todas.
+
+### Resultado
+```
+▸ Autenticação ............... 8/8
+▸ Telas mínimas (R7) ......... 8/8
+▸ Validação de formulário .... 1/1   (6 campos marcados)
+▸ Interface em pt-BR ......... 4/4
+▸ Responsividade ............. 3/3
+▸ Logout e sessão expirada ... 5/5
+
+Erros de console: nenhum
+Requisições com falha: nenhuma
+TUDO OK
+```
+
+| Suíte | Resultado |
+|---|---|
+| Backend (`./scripts/mvn.sh test`) | 50/50 |
+| Frontend (`ng test --no-watch`) | 34/34 |
+| Navegador (`./scripts/e2e.sh`) | 31/31 |
+| Ambiente do zero (`down -v` → `up --build`) | 3 serviços saudáveis, seed correto |
+
+---
+
 ## Leitura das rodadas
 
 Três padrões que valem para a continuação do projeto:
@@ -340,6 +457,13 @@ Três padrões que valem para a continuação do projeto:
 4. **Endurecer a segurança pode quebrar a aplicação em silêncio.** A CSP do R1.4 foi a causa direta
    do R9.1: a política correta desativou o carregamento das fontes sem gerar erro de build nem de
    teste. Toda restrição de segurança precisa ser verificada com a página renderizada.
+5. **Recriar o ambiente do zero encontra o que o ambiente vivo esconde.** O bug do seed (R10.2) era
+   invisível numa base já populada; só apareceu com `docker compose down -v`. É também o caminho
+   exato do avaliador, e por isso virou o primeiro passo do roteiro de verificação.
+6. **Framework por baixo dos panos exige suspeita.** Três defeitos vieram de comportamento
+   implícito: `add_header` que não é herdado, `proxy_pass` que reescreve o caminho por causa de uma
+   barra, e `@Transactional` que não vale em auto-invocação. Nenhum deles gera aviso — todos foram
+   descobertos comparando o resultado observado com o esperado.
 
 ---
 

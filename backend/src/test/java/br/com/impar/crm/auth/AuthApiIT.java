@@ -150,11 +150,32 @@ class AuthApiIT {
     @DisplayName("token adulterado ou malformado é recusado")
     void rejectsTamperedToken() throws Exception {
         String token = login();
-        // Altera o último caractere da assinatura: o corpo continua legível, a assinatura não fecha.
-        String tampered = token.substring(0, token.length() - 1) + (token.endsWith("A") ? "B" : "A");
+        String[] parts = token.split("\\.");
+
+        // Altera o PRIMEIRO caractere do payload, não o último da assinatura.
+        //
+        // A primeira versão deste teste trocava o último caractere do token e falhava em cerca de
+        // uma execução a cada quatro: numa assinatura HS512, o caractere final de base64url carrega
+        // só 2 bits significativos, e os demais são descartados na decodificação — trocá-lo pode
+        // produzir exatamente os mesmos bytes de assinatura. Um caractere no meio do payload tem os
+        // 6 bits significativos, então a alteração é sempre real e a assinatura nunca fecha.
+        String tamperedPayload =
+            (parts[1].startsWith("A") ? "B" : "A") + parts[1].substring(1);
+        String tampered = parts[0] + "." + tamperedPayload + "." + parts[2];
 
         mockMvc
             .perform(get("/api/v1/vehicles").header("Authorization", "Bearer " + tampered))
+            .andExpect(status().isUnauthorized());
+
+        // Assinatura truncada.
+        String truncated = parts[0] + "." + parts[1] + "." + parts[2].substring(0, parts[2].length() - 8);
+        mockMvc
+            .perform(get("/api/v1/vehicles").header("Authorization", "Bearer " + truncated))
+            .andExpect(status().isUnauthorized());
+
+        // Assinatura vazia — o clássico ataque de "alg: none" tentado na marra.
+        mockMvc
+            .perform(get("/api/v1/vehicles").header("Authorization", "Bearer " + parts[0] + "." + parts[1] + "."))
             .andExpect(status().isUnauthorized());
 
         mockMvc
